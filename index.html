@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lost & Found Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* slate-100 */
+            touch-action: manipulation;
+            overscroll-behavior-y: contain; /* Prevent pull-to-refresh on mobile */
+        }
+
+        .font-handwriting {
+            font-family: 'Caveat', cursive;
+        }
+
+        /* App Container mimicking a tablet/phone screen */
+        .device-container {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            background-color: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Journal Snippet Styling */
+        .journal-snippet {
+            background-color: #fdfbf7;
+            background-image: linear-gradient(#f1f5f9 1px, transparent 1px);
+            background-size: 100% 2rem;
+            background-position: 0 1.9rem;
+            border-left: 2px solid #fca5a5;
+            position: relative;
+        }
+
+        /* Chat Bubbles */
+        .bubble {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            animation: slideUpFade 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            word-wrap: break-word;
+            position: relative;
+            transform-origin: bottom;
+        }
+
+        .bubble-manager {
+            background-color: #f3f4f6; /* gray-100 */
+            color: #1f2937; /* gray-800 */
+            border-bottom-left-radius: 4px;
+            align-self: flex-start;
+            border: 1px solid #e5e7eb;
+        }
+
+        .bubble-agent {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7); /* sky-500 to sky-600 */
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+            align-self: flex-end;
+            box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.2);
+        }
+
+        /* Highlight target words in the journal when student struggles */
+        .highlight-text {
+            background-color: #fef08a; /* yellow-200 */
+            border-radius: 4px;
+            padding: 0 2px;
+            transition: background-color 0.3s;
+        }
+
+        /* Typing Indicator Dots */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 14px 18px;
+            background-color: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 20px;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+            align-self: flex-start;
+            animation: slideUpFade 0.2s ease-out forwards;
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #9ca3af;
+            border-radius: 50%;
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        @keyframes slideUpFade {
+            0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Error Shake */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
+        }
+        .shake-error {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important; /* red-500 */
+            background-color: #fef2f2 !important;
+        }
+
+        /* Hide scrollbar for a cleaner chat look */
+        #chat-history::-webkit-scrollbar { display: none; }
+        #chat-history { -ms-overflow-style: none; scrollbar-width: none; }
+        
+    </style>
+</head>
+<body class="h-screen w-full flex items-center justify-center p-0 sm:p-4">
+
+    <div class="device-container w-full h-full sm:h-[90vh] sm:max-w-md sm:rounded-[2rem] sm:border-[8px] sm:border-slate-800 flex flex-col">
+        
+        <!-- Header -->
+        <header class="bg-sky-600 text-white px-4 py-3 flex items-center gap-3 shrink-0 z-20 shadow-md">
+            <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-xl shadow-inner relative">
+                🏢
+                <div class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-sky-600 rounded-full"></div>
+            </div>
+            <div class="flex flex-col">
+                <h1 class="font-bold text-sm md:text-base leading-tight tracking-wide">Manager (Lost & Found)</h1>
+                <span class="text-xs text-sky-200 font-medium">Internal Comms</span>
+            </div>
+            <div class="ml-auto bg-sky-700 text-sky-100 text-xs px-3 py-1 rounded-full font-bold shadow-inner" id="progress-tracker">
+                Ticket 1/4
+            </div>
+        </header>
+
+        <!-- Reference Material (Top Half) -->
+        <section class="h-1/3 min-h-[150px] shrink-0 border-b border-slate-200 bg-slate-50 relative overflow-hidden flex flex-col">
+            <div class="px-3 py-1.5 bg-slate-200/50 flex items-center gap-2 border-b border-slate-200 shrink-0">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Customer Journal Excerpt</span>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 journal-snippet">
+                <p id="journal-text" class="font-handwriting text-xl sm:text-2xl text-slate-700 leading-snug">
+                    <!-- Populated by JS -->
+                </p>
+            </div>
+        </section>
+
+        <!-- Chat History Area -->
+        <main id="chat-history" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 bg-white scroll-smooth relative">
+            <!-- Messages injected dynamically here -->
+            <div class="text-center w-full mt-2 mb-2">
+                <span class="bg-slate-100 text-slate-400 text-[10px] uppercase font-bold tracking-widest px-3 py-1 rounded-full">New Ticket Opened</span>
+            </div>
+        </main>
+
+        <!-- Typing Indicator Template -->
+        <template id="tpl-typing">
+            <div class="typing-indicator" id="typing-bubble">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>
+        </template>
+
+        <!-- Input Area -->
+        <footer class="bg-white border-t border-slate-200 p-3 shrink-0 z-20 pb-safe shadow-[0_-5px_15px_rgba(0,0,0,0.02)]">
+            <div class="flex items-end gap-2 bg-slate-50 rounded-2xl p-1.5 border-2 border-slate-200 focus-within:border-sky-400 focus-within:ring-4 focus-within:ring-sky-100 transition-all">
+                <textarea 
+                    id="chat-input" 
+                    class="flex-1 bg-transparent border-none focus:outline-none focus:ring-0 resize-none max-h-24 min-h-[44px] px-3 py-2.5 text-slate-800 placeholder:text-slate-400 text-[15px] font-medium" 
+                    placeholder="Type the exact sentence..." 
+                    rows="1"
+                    disabled
+                ></textarea>
+                <button id="btn-send" class="w-11 h-11 bg-sky-500 hover:bg-sky-600 text-white rounded-xl flex items-center justify-center shrink-0 transition-transform transform active:scale-90 disabled:opacity-50 disabled:bg-slate-300 shadow-sm" disabled>
+                    <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"></path></svg>
+                </button>
+            </div>
+            
+            <!-- Error Feedback Hint -->
+            <p id="feedback-hint" class="text-red-500 text-xs font-bold text-center mt-2 hidden transition-opacity">
+                Check the journal again. Type the complete sentence.
+            </p>
+        </footer>
+
+    </div>
+
+    <!-- Success Completion Overlay -->
+    <div id="end-overlay" class="fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-50 hidden flex-col items-center justify-center p-6">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-transform duration-300" id="end-modal">
+            <div class="text-6xl mb-4 animate-bounce">👜</div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">Case Solved!</h2>
+            <p class="text-slate-500 mb-8 font-medium">You successfully parsed the customer's journal to answer the manager's questions.</p>
+            <button onclick="location.reload()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-4 rounded-xl shadow-[0_6px_0_#0284c7] transition-all active:translate-y-1 active:shadow-none text-lg tracking-wide">
+                Start New Shift
+            </button>
+        </div>
+    </div>
+
+    <!-- --- STREAMING_CHUNK: Setup and Audio --- -->
+    <script>
+        // Game Data based on Tina's Journal
+        const fullJournalText = "Tuesday, September 1. Last Saturday, I went shopping. I bought five bags of food. I put the groceries in the trunk of my car. Then, I drove home. When I got home, I didn't have my purse. It wasn't in the car, and it wasn't in the trunk. First, I drove back to the store. Next, I looked for my purse outside by the shopping carts, but I didn't find it. Finally, I went inside and asked the manager about my purse. He looked and found my purse in the Lost and Found. I was very happy. In the end, it was a good day.";
+
+        const chatScenarios = [
+            {
+                managerPrompt: "I'm reviewing the ticket for Tina's lost purse. When did she go shopping?",
+                expectedAnswer: "She went shopping last Saturday.",
+                regex: /^she went shopping last saturday\.?$/i,
+                highlightTarget: "Last Saturday, I went shopping",
+                hint: "Start with 'She went...'"
+            },
+            {
+                managerPrompt: "Got it. Where did she put the groceries before driving home?",
+                expectedAnswer: "She put the groceries in the trunk of her car.",
+                regex: /^she put the groceries in the trunk of her car\.?$/i,
+                highlightTarget: "I put the groceries in the trunk of my car",
+                hint: "Start with 'She put...'"
+            },
+            {
+                managerPrompt: "She drove back to the store. Where did she first look for her purse?",
+                expectedAnswer: "She looked for her purse outside by the shopping carts.",
+                regex: /^she looked for her purse outside by the shopping carts\.?$/i,
+                highlightTarget: "Next, I looked for my purse outside by the shopping carts",
+                hint: "Look for what happened 'Next' after driving back."
+            },
+            {
+                managerPrompt: "Okay, and where was her purse eventually found?",
+                expectedAnswer: "Her purse was in the Lost and Found.",
+                regex: /^(her purse was|it was) in the lost and found\.?$/i,
+                highlightTarget: "He looked and found my purse in the Lost and Found",
+                hint: "Where did the manager find it?"
+            }
+        ];
+
+        let currentIndex = 0;
+        let isBotTyping = false;
+        let waitingForUser = false;
+        let currentAttempts = 0;
+
+        // DOM Elements
+        const journalTextEl = document.getElementById('journal-text');
+        const chatHistory = document.getElementById('chat-history');
+        const chatInput = document.getElementById('chat-input');
+        const btnSend = document.getElementById('btn-send');
+        const tplTyping = document.getElementById('tpl-typing');
+        const progressTracker = document.getElementById('progress-tracker');
+        const feedbackHint = document.getElementById('feedback-hint');
+
+        // Web Audio API
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playChime() {
+            initAudio();
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            // Bright, cheerful double-pop notification sound
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+            osc1.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.1); // A6
+            
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.1); // C6
+            osc2.frequency.exponentialRampToValueAtTime(2093, audioCtx.currentTime + 0.2); // C7
+            
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            gain.gain.setValueAtTime(0, audioCtx.currentTime + 0.1);
+            gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+            
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc1.start(audioCtx.currentTime);
+            osc1.stop(audioCtx.currentTime + 0.1);
+            
+            osc2.start(audioCtx.currentTime + 0.1);
+            osc2.stop(audioCtx.currentTime + 0.25);
+        }
+
+        function playErrorThud() {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        function playWinSound() {
+            initAudio();
+            const notes = [523.25, 659.25, 783.99, 1046.50]; 
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                const startTime = audioCtx.currentTime + (i * 0.1);
+                gain.gain.setValueAtTime(0, startTime);
+                gain.gain.linearRampToValueAtTime(0.3, startTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.4);
+                osc.start(startTime);
+                osc.stop(startTime + 0.4);
+            });
+        }
+
+        // --- STREAMING_CHUNK: Chat Logic and Flow ---
+
+        function initGame() {
+            journalTextEl.innerText = fullJournalText;
+
+            // Setup Event Listeners
+            btnSend.addEventListener('click', handleUserSubmit);
+            chatInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!btnSend.disabled) handleUserSubmit();
+                }
+            });
+            
+            // Auto-resize textarea and manage button state
+            chatInput.addEventListener('input', function() {
+                this.style.height = '44px';
+                this.style.height = (this.scrollHeight) + 'px';
+                
+                if (this.value.trim() !== '') {
+                    btnSend.disabled = false;
+                } else {
+                    btnSend.disabled = true;
+                }
+                
+                // Clear error state on typing
+                this.parentElement.classList.remove('shake-error');
+                feedbackHint.classList.add('hidden');
+                resetJournalHighlight();
+            });
+
+            // Start first interaction
+            setTimeout(triggerManagerSequence, 800);
+        }
+
+        function scrollToBottom() {
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function showTyping() {
+            isBotTyping = true;
+            const clone = tplTyping.content.cloneNode(true);
+            chatHistory.appendChild(clone);
+            scrollToBottom();
+        }
+
+        function hideTyping() {
+            isBotTyping = false;
+            const indicator = document.getElementById('typing-bubble');
+            if (indicator) indicator.remove();
+        }
+
+        function appendManagerMessage(content) {
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble bubble-manager shadow-sm';
+            bubble.innerHTML = content; // Allow bolding
+            chatHistory.appendChild(bubble);
+            playChime();
+            scrollToBottom();
+        }
+
+        function appendAgentMessage(text) {
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble bubble-agent';
+            bubble.innerText = text;
+            chatHistory.appendChild(bubble);
+            scrollToBottom();
+            return bubble;
+        }
+
+        async function triggerManagerSequence() {
+            if (currentIndex >= chatScenarios.length) {
+                endGame();
+                return;
+            }
+
+            const data = chatScenarios[currentIndex];
+            progressTracker.innerText = `Ticket ${currentIndex + 1}/${chatScenarios.length}`;
+            currentAttempts = 0;
+
+            // Manager typing simulation
+            showTyping();
+            
+            // Calculate a semi-realistic typing delay based on prompt length
+            const typeDelay = Math.min(2000, Math.max(1000, data.managerPrompt.length * 30));
+            await sleep(typeDelay);
+            
+            hideTyping();
+            appendManagerMessage(data.managerPrompt);
+            
+            unlockInput();
+        }
+
+        function unlockInput() {
+            waitingForUser = true;
+            chatInput.disabled = false;
+            chatInput.focus();
+            if (chatInput.value.trim() !== '') btnSend.disabled = false; 
+        }
+
+        function lockInput() {
+            waitingForUser = false;
+            chatInput.disabled = true;
+            btnSend.disabled = true;
+        }
+
+        // --- STREAMING_CHUNK: Validation and Feedback ---
+
+        async function handleUserSubmit() {
+            if (!waitingForUser) return;
+            
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            lockInput();
+            chatInput.value = '';
+            chatInput.style.height = '44px';
+
+            const userBubble = appendAgentMessage(text);
+            await sleep(600);
+
+            const data = chatScenarios[currentIndex];
+            
+            // Normalize quotes, double spaces, and convert to lower
+            const normalizedText = text.replace(/['’‘]/g, "'").replace(/\s{2,}/g, ' ').toLowerCase();
+
+            if (data.regex.test(normalizedText)) {
+                // CORRECT
+                handleSuccess(userBubble);
+            } else {
+                // INCORRECT
+                handleError();
+            }
+        }
+
+        async function handleSuccess(userBubble) {
+            // Little jump animation on the sent bubble
+            userBubble.style.transform = 'scale(1.05)';
+            setTimeout(() => userBubble.style.transform = 'scale(1)', 200);
+
+            showTyping();
+            await sleep(800);
+            hideTyping();
+            
+            const reactions = ["Perfect, updating the file.", "Got it, thanks.", "Understood.", "Okay, makes sense."];
+            appendManagerMessage(`<i>${reactions[Math.floor(Math.random() * reactions.length)]}</i>`);
+            
+            await sleep(1000);
+            currentIndex++;
+            triggerManagerSequence();
+        }
+
+        async function handleError() {
+            currentAttempts++;
+            playErrorThud();
+            
+            const inputContainer = chatInput.parentElement;
+            inputContainer.classList.add('shake-error');
+            setTimeout(() => inputContainer.classList.remove('shake-error'), 500);
+
+            const data = chatScenarios[currentIndex];
+
+            if (currentAttempts >= 3) {
+                // Force reveal after 3 attempts
+                feedbackHint.innerText = `Type exactly: "${data.expectedAnswer}"`;
+            } else if (currentAttempts === 2) {
+                // Second attempt: Highlight text in journal and show specific hint
+                highlightJournal(data.highlightTarget);
+                feedbackHint.innerText = `Hint: ${data.hint}`;
+            } else {
+                // First attempt: General error
+                feedbackHint.innerText = "That doesn't match the journal. Type the complete sentence in the 3rd person (She...).";
+            }
+            
+            feedbackHint.classList.remove('hidden');
+            
+            // Wait a moment then unlock
+            await sleep(500);
+            unlockInput();
+        }
+
+        function highlightJournal(targetPhrase) {
+            // Escape special regex chars in target phrase if any existed, though these are simple sentences
+            const regex = new RegExp(`(${targetPhrase})`, 'gi');
+            journalTextEl.innerHTML = fullJournalText.replace(regex, `<span class="highlight-text font-bold">$1</span>`);
+            
+            // Scroll journal to ensure highlight is visible
+            const highlightEl = document.querySelector('.highlight-text');
+            if(highlightEl) {
+                highlightEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function resetJournalHighlight() {
+            if (journalTextEl.innerHTML.includes('highlight-text')) {
+                journalTextEl.innerText = fullJournalText;
+            }
+        }
+
+        function endGame() {
+            playWinSound();
+            const overlay = document.getElementById('end-overlay');
+            const modal = document.getElementById('end-modal');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            setTimeout(() => {
+                modal.classList.remove('scale-95');
+                modal.classList.add('scale-100');
+            }, 50);
+        }
+
+        // Utility sleep function for timing
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // Boot
+        window.onload = initGame;
+
+    </script>
+</body>
+</html>
